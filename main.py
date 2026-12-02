@@ -17,15 +17,34 @@ from pathlib import Path
 
 LINE = "I gave your soup the full tour of my interior and it still came back cold, so I have decided I am a museum, not a kitchen."
 
+# Competition gate (kit/RULES.txt): one line, at most 280 characters,
+# no trailing newline in the output file.
+MAX_CHARS = 280
+
+
+def validate_entry(text: str) -> str:
+    """Fail loudly if the entry ever violates the competition gate."""
+    entry = text.strip()
+    if not entry:
+        raise ValueError("entry must not be empty")
+    if "\n" in entry or "\r" in entry:
+        raise ValueError("entry must be a single line (no newline inside it)")
+    if len(entry) > MAX_CHARS:
+        raise ValueError(f"entry is {len(entry)} chars, must be at most {MAX_CHARS}")
+    return entry
+
 
 def main() -> None:
-    text = LINE.strip()
-    assert text, "entry must not be empty"
-    assert len(text) <= 280, f"entry is {len(text)} chars, must be at most 280"
+    text = validate_entry(LINE)
     out_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "entry.txt"
     out.write_text(text, encoding="utf-8")
+    # Post-write check: what landed on disk must be byte-identical to the
+    # validated entry — no trailing newline, no encoding surprise.
+    on_disk = out.read_bytes()
+    if on_disk != text.encode("utf-8"):
+        raise ValueError("written entry.txt does not match the validated entry")
     print(f"Wrote {len(text)} chars to {out}:")
     print(text)
 
